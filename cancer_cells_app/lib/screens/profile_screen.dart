@@ -285,7 +285,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: const InputDecoration(
                 labelText: 'API base URL',
                 prefixIcon: Icon(Icons.link_rounded),
-                helperText: 'OpenAI-compatible endpoint (default NVIDIA API)',
+                helperText:
+                    'Must include /v1 — e.g. https://integrate.api.nvidia.com/v1',
               ),
             ),
             const SizedBox(height: 16),

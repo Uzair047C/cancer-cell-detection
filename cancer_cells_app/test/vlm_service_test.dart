@@ -18,6 +18,50 @@ Uint8List _makeTestImage() {
 }
 
 void main() {
+  group('buildChatCompletionsEndpoint', () {
+    test('appends the path to a /v1 base URL', () {
+      expect(
+        buildChatCompletionsEndpoint('https://integrate.api.nvidia.com/v1'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+      expect(
+        buildChatCompletionsEndpoint('https://integrate.api.nvidia.com/v1/'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+    });
+
+    test('keeps a URL that already ends with /chat/completions', () {
+      expect(
+        buildChatCompletionsEndpoint(
+            'https://integrate.api.nvidia.com/v1/chat/completions'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+      expect(
+        buildChatCompletionsEndpoint(
+            'https://integrate.api.nvidia.com/v1/chat/completions/'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+    });
+
+    test('adds /v1 when the NVIDIA host has no path', () {
+      expect(
+        buildChatCompletionsEndpoint('https://integrate.api.nvidia.com'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+      expect(
+        buildChatCompletionsEndpoint('https://integrate.api.nvidia.com/'),
+        'https://integrate.api.nvidia.com/v1/chat/completions',
+      );
+    });
+
+    test('does not invent a path for other hosts', () {
+      expect(
+        buildChatCompletionsEndpoint('https://api.example.com/openai/v1'),
+        'https://api.example.com/openai/v1/chat/completions',
+      );
+    });
+  });
+
   test('sends an OpenAI-compatible vision request and parses the result',
       () async {
     late Map<String, dynamic> sentBody;

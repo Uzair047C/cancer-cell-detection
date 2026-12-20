@@ -26,13 +26,12 @@ class AppConfig {
   /// The model field in Profile is free-text, so any VLM served at the base
   /// URL can be typed in.
   static const List<String> nvidiaSuggestedModels = [
-    'meta/llama-3.2-11b-vision-instruct',
-    'meta/llama-3.2-90b-vision-instruct',
     'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-    'nvidia/llama-3.1-nemotron-nano-vl-8b-v1',
-    'microsoft/phi-3.5-vision-instruct',
-    'google/gemma-3-27b-it',
-    'qwen/qwen2.5-vl-72b-instruct',
+    'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    'moonshotai/kimi-k3.1-pro',
+    'qwen/qwen4-35b-a3b',
+    'google/gemma-3-12b-it',
+    'nvidia/cosmos-reason2-8b',
   ];
 
   // ── Firebase project options ───────────────────────────────────────────────

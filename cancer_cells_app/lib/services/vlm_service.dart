@@ -20,6 +20,22 @@ class VlmException implements Exception {
   String toString() => message;
 }
 
+/// Builds the chat-completions URL from a user-supplied base URL.
+///
+/// Accepts `.../v1`, the full `.../v1/chat/completions` URL, and the NVIDIA
+/// host with no path at all (adds the missing `/v1` automatically).
+String buildChatCompletionsEndpoint(String baseUrl) {
+  var base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+  if (base.endsWith('/chat/completions')) return base;
+  final uri = Uri.tryParse(base);
+  if (uri != null &&
+      uri.host == 'integrate.api.nvidia.com' &&
+      (uri.path.isEmpty || uri.path == '/')) {
+    base = '$base/v1';
+  }
+  return '$base/chat/completions';
+}
+
 class VlmAnalysis {
   const VlmAnalysis({
     required this.result,
@@ -78,11 +94,7 @@ class VlmService {
 
     final modelId =
         model.trim().isEmpty ? AppConfig.nvidiaDefaultModel : model.trim();
-    final normalizedBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    // Accept both ".../v1" and the full ".../v1/chat/completions" URL.
-    final endpoint = normalizedBase.endsWith('/chat/completions')
-        ? normalizedBase
-        : '$normalizedBase/chat/completions';
+    final endpoint = buildChatCompletionsEndpoint(baseUrl);
     final uri = Uri.tryParse(endpoint);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       throw VlmException('Invalid NVIDIA API base URL: "$baseUrl".');
@@ -271,7 +283,9 @@ String _describeHttpError(http.Response response) {
           'Check the key in Profile → NVIDIA VLM API.$suffix';
     case 404:
       return 'Model or endpoint not found (HTTP 404). Check the model name '
-          'and base URL in Profile → NVIDIA VLM API.$suffix';
+          'and that the base URL ends with /v1 (e.g. '
+          'https://integrate.api.nvidia.com/v1) in Profile → NVIDIA VLM API.'
+          '$suffix';
     case 429:
       return 'NVIDIA API rate limit reached (HTTP 429). Wait a moment and '
           'try again.$suffix';
