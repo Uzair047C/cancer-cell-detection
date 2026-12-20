@@ -8,8 +8,8 @@ import '../widgets/error_banner.dart';
 
 /// Sign-in screen: Google OAuth + email/password through Firebase Auth.
 ///
-/// When Firebase is not configured yet (placeholder values in
-/// `lib/config/app_config.dart` or an unsupported desktop platform), the
+/// When Firebase is not configured yet (empty values in `.env` or an
+/// unsupported desktop platform), the
 /// screen explains the setup and offers an offline mode instead.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -349,8 +349,8 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               child: const Text(
                 'Setup checklist:\n'
-                '1. Fill in Firebase + Google OAuth values in '
-                'lib/config/app_config.dart\n'
+                '1. Copy .env.example to .env and fill in your Firebase + '
+                'Google OAuth values\n'
                 '2. Register the SHA-1 fingerprint in Firebase Console\n'
                 '3. Enable Google and Email/Password providers in Firebase '
                 'Authentication\n'

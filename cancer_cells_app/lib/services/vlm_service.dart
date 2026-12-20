@@ -71,8 +71,8 @@ class VlmService {
     if (key.isEmpty) {
       throw const VlmException(
         'No NVIDIA API key configured. Open Profile → NVIDIA VLM API and '
-        'paste your key (starts with nvapi-), or run the app with '
-        '--dart-define=NVIDIA_API_KEY=...',
+        'paste your key (starts with nvapi-), or set NVIDIA_API_KEY in '
+        'the .env file (see README).',
       );
     }
 

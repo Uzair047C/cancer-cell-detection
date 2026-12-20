@@ -234,8 +234,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 labelText: 'API key',
                 hintText: 'nvapi-…',
                 helperText:
-                    'Stored on this device only. You can also pass it with '
-                    '--dart-define=NVIDIA_API_KEY=…',
+                    'Stored on this device only. You can also set NVIDIA_API_KEY '
+                    'in the .env file (see README).',
                 helperMaxLines: 2,
                 prefixIcon: const Icon(Icons.key_outlined),
                 suffixIcon: IconButton(
@@ -350,8 +350,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 10),
               const ErrorBanner(
                 'Add your Firebase options, OAuth client IDs and SHA-1 '
-                'fingerprint to enable Google Sign-In. All values live in '
-                'lib/config/app_config.dart — see README.md for the steps. '
+                'fingerprint to enable Google Sign-In. Fill the values in '
+                '.env (copy .env.example) — see README.md for the steps. '
                 'Until then the app runs in offline mode.',
               ),
             ] else if (auth.isOffline) ...[

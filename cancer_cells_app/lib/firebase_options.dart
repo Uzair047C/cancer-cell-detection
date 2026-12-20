@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart'
 
 import 'config/app_config.dart';
 
-/// Firebase options built from the placeholders in `lib/config/app_config.dart`.
+/// Firebase options built from the values in `.env` (read by `AppConfig`).
 ///
 /// The app passes these explicitly to `Firebase.initializeApp`, so no
 /// `google-services.json` / `GoogleService-Info.plist` is required in the

@@ -22,12 +22,12 @@ class SettingsStore extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final storedKey = prefs.getString(_apiKeyPref);
-      _apiKey = storedKey ?? AppConfig.nvidiaApiKeyFromEnvironment.trim();
+      _apiKey = storedKey ?? AppConfig.nvidiaApiKeyDefault;
       _model = prefs.getString(_modelPref) ?? AppConfig.nvidiaDefaultModel;
       _baseUrl = prefs.getString(_baseUrlPref) ?? AppConfig.nvidiaApiBaseUrl;
     } catch (_) {
       // Storage unavailable — fall back to defaults.
-      _apiKey = AppConfig.nvidiaApiKeyFromEnvironment.trim();
+      _apiKey = AppConfig.nvidiaApiKeyDefault;
       _model = AppConfig.nvidiaDefaultModel;
       _baseUrl = AppConfig.nvidiaApiBaseUrl;
     }

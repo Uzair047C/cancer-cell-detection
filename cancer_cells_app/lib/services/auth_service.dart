@@ -71,7 +71,7 @@ class AuthService extends ChangeNotifier {
       _firebaseAvailable = false;
       _setupMessage =
           'Firebase is not configured yet. Add your Firebase options and '
-          'Google OAuth client IDs in lib/config/app_config.dart, then '
+          'Google OAuth client IDs to .env (copy .env.example), then '
           'rebuild the app.';
       _initializing = false;
       notifyListeners();
@@ -138,8 +138,8 @@ class AuthService extends ChangeNotifier {
     final auth = _requireFirebase();
     if (!AppConfig.isGoogleOAuthConfigured) {
       throw const AuthException(
-        'Google OAuth client ID is not configured yet. Add it in '
-        'lib/config/app_config.dart (see README).',
+        'Google OAuth client ID is not configured yet. Add '
+        'GOOGLE_SERVER_CLIENT_ID to .env (see README).',
       );
     }
     try {

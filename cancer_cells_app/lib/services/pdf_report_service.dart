@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -12,6 +13,27 @@ import 'image_processor.dart';
 /// sheet (the Flutter equivalent of the web app's "Download PDF").
 class PdfReportService {
   static final DateFormat _dateFormat = DateFormat('MMM d, y • h:mm a');
+  static Future<pw.ThemeData>? _themeFuture;
+
+  /// Roboto supports the full Unicode set used in reports (•, —, ×, …).
+  /// Falls back to the built-in PDF fonts if the asset cannot be loaded.
+  static Future<pw.ThemeData> _loadTheme() async {
+    try {
+      return await (_themeFuture ??= _buildTheme());
+    } catch (_) {
+      return pw.ThemeData.withFont();
+    }
+  }
+
+  static Future<pw.ThemeData> _buildTheme() async {
+    final base = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
+    );
+    final bold = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
+    );
+    return pw.ThemeData.withFont(base: base, bold: bold);
+  }
 
   static Future<Uint8List> buildPdf({
     required ScanReport report,
@@ -20,6 +42,7 @@ class PdfReportService {
     final doc = pw.Document(
       title: 'medAI Report ${report.id}',
       author: 'medAI',
+      theme: await _loadTheme(),
     );
 
     final isFinding = report.result.hasTumor;
@@ -78,8 +101,9 @@ class PdfReportService {
             padding: const pw.EdgeInsets.all(14),
             decoration: pw.BoxDecoration(
               color: accentBg,
+              // Non-uniform borders cannot be combined with a borderRadius
+              // in the pdf package, so this box keeps square corners.
               border: pw.Border(left: pw.BorderSide(color: accent, width: 4)),
-              borderRadius: pw.BorderRadius.circular(6),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,

@@ -46,6 +46,7 @@ dependencies:
   intl: ^0.20.3
   http: ^1.7.0
   path: ^1.9.1
+  flutter_dotenv: ^6.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -69,6 +70,12 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # App configuration loaded at startup by flutter_dotenv (lib/config/app_config.dart).
+  assets:
+    - .env
+    - .env.example
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -34,7 +34,8 @@ class _FakeImagePicker extends ImagePickerPlatform {
     int? imageQuality,
     CameraDevice preferredCameraDevice = CameraDevice.rear,
   }) async {
-    return XFile.fromData(bytes, name: 'scan.png', mimeType: 'image/png');
+    // On native, XFile.name is derived from path; bytes are served from memory.
+    return XFile.fromData(bytes, path: 'scan.png', mimeType: 'image/png');
   }
 }
 
@@ -66,7 +67,13 @@ Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
   }
-  fail('Timed out waiting for the UI condition');
+  final texts = find
+      .byType(Text)
+      .evaluate()
+      .map((e) => (e.widget as Text).data ?? '')
+      .where((t) => t.isNotEmpty)
+      .toList();
+  fail('Timed out waiting for the UI condition. Visible texts: $texts');
 }
 
 void main() {
@@ -78,7 +85,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     SharedPreferences.setMockInitialValues({});
-    final tempDir = await Directory.systemTemp.createTemp('medai_scan_test_');
+    // Real file I/O must run outside the widget test's fake-async zone.
+    final tempDir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('medai_scan_test_'),
+    ))!;
     addTearDown(() {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
@@ -153,7 +163,7 @@ void main() {
 
     // 3. Result card, report reference, and processed gallery are shown.
     expect(find.text('Tumor Present'), findsWidgets);
-    expect(find.textContaining('saved to My Reports'), findsOneWidget);
+    expect(find.textContaining('Report CC-'), findsOneWidget);
     expect(find.text('91.0%'), findsOneWidget);
     expect(find.textContaining('Mass detected in the left hemisphere.'),
         findsOneWidget);
