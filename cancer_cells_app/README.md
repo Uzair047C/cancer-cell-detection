@@ -52,7 +52,7 @@ to `.env.example`, so fresh clones still build.
 | --- | --- |
 | `NVIDIA_API_KEY` | [build.nvidia.com](https://build.nvidia.com) → API key (`nvapi-…`). Optional — can be entered in-app instead. |
 | `NVIDIA_API_BASE_URL` | Default `https://integrate.api.nvidia.com/v1` |
-| `NVIDIA_VLM_MODEL` | Default `meta/llama-3.2-11b-vision-instruct` (any VLM served at the base URL works) |
+| `NVIDIA_VLM_MODEL` | Default `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` (any VLM served at the base URL works) |
 | `FIREBASE_PROJECT_ID` | Firebase Console → Project settings → General → Project ID |
 | `FIREBASE_API_KEY_ANDROID` | Firebase Console → Your apps → Android app → `google-services.json` → `mobilesdk_app_id` sibling `api_key[].current_key` |
 | `FIREBASE_APP_ID_ANDROID` | Same file → `client_info.mobilesdk_app_id` (format `1:…:android:…`) |
@@ -136,7 +136,7 @@ Authorization: Bearer <NVIDIA_API_KEY>
 Content-Type: application/json
 
 {
-  "model": "meta/llama-3.2-11b-vision-instruct",
+  "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "messages": [
     { "role": "system", "content": "…medical imaging assistant…" },
     { "role": "user", "content": [
@@ -156,6 +156,7 @@ Content-Type: application/json
   fallback).
 - Common HTTP failures (401/403 bad key, 404 model/URL, 429 rate limit, 5xx)
   are mapped to clear, actionable messages.
+- The base URL may be given as `…/v1` or the full `…/v1/chat/completions` URL.
 - Model, base URL and API key can be changed in **Profile → NVIDIA VLM API**
   without rebuilding.
 
@@ -194,7 +195,7 @@ cancer_cells_app/
 │   │   └── profile_screen.dart    # account, NVIDIA settings, setup status
 │   ├── widgets/                   # brand, outcome card, gallery, banners
 │   └── utils/formatters.dart
-├── test/                          # 29 unit/widget tests (see below)
+├── test/                          # 31 unit/widget tests (see below)
 ├── android/ ios/ windows/         # platform projects
 └── pubspec.yaml
 ```
@@ -225,7 +226,7 @@ flutter run -d windows              # desktop (offline mode)
 flutter build apk --release         # Android APK
 flutter build windows --release     # Windows executable
 flutter analyze
-flutter test                        # 29 tests
+flutter test                        # 31 tests
 ```
 
 > **Android build tip:** `android/gradle.properties` sets
@@ -238,13 +239,13 @@ flutter test                        # 29 tests
 | File | Covers |
 | --- | --- |
 | `test/vlm_parser_test.dart` | JSON / fenced / prose / plain-text response parsing, errors |
-| `test/vlm_service_test.dart` | Request format + auth header, 401 mapping, missing key, bad image (mocked HTTP) |
+| `test/vlm_service_test.dart` | Request format + auth header, base-URL normalization, 401 mapping, missing key, bad image (mocked HTTP) |
 | `test/image_processor_test.dart` | Dimensions, VLM image prep, all six variants, Canny/contours sanity |
 | `test/models_test.dart` | JSON round-trips for results and reports |
 | `test/pdf_report_test.dart` | PDF generation for positive/negative reports (with Roboto) |
 | `test/scan_flow_test.dart` | Full UI flow: pick → analyze (mocked VLM) → variants → saved report |
 | `test/widget_test.dart` | Offline auth screen + *Continue offline* |
-| `test/app_config_test.dart` | `.env` loading, defaults, Firebase/OAuth detection |
+| `test/app_config_test.dart` | `.env` / `.env.example` loading, defaults, Firebase/OAuth detection |
 
 ---
 

@@ -79,7 +79,11 @@ class VlmService {
     final modelId =
         model.trim().isEmpty ? AppConfig.nvidiaDefaultModel : model.trim();
     final normalizedBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.tryParse('$normalizedBase/chat/completions');
+    // Accept both ".../v1" and the full ".../v1/chat/completions" URL.
+    final endpoint = normalizedBase.endsWith('/chat/completions')
+        ? normalizedBase
+        : '$normalizedBase/chat/completions';
+    final uri = Uri.tryParse(endpoint);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       throw VlmException('Invalid NVIDIA API base URL: "$baseUrl".');
     }

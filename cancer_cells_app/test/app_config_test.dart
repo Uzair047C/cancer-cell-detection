@@ -37,12 +37,24 @@ GOOGLE_SERVER_CLIENT_ID=web-client.apps.googleusercontent.com
     expect(AppConfig.isGoogleOAuthConfigured, isTrue);
   });
 
-  test('bundled .env asset loads cleanly', () async {
-    await dotenv.load(fileName: '.env');
+  test('bundled .env.example asset loads cleanly with safe defaults', () async {
+    await dotenv.load(fileName: '.env.example');
     expect(dotenv.isInitialized, isTrue);
-    // The shipped .env has no secrets yet, so defaults still apply.
+    // The committed example contains only placeholders.
     expect(AppConfig.nvidiaDefaultModel, AppConfig.defaultNvidiaModel);
     expect(AppConfig.nvidiaApiBaseUrl, AppConfig.defaultNvidiaApiBaseUrl);
     expect(AppConfig.isFirebaseConfigured, isFalse);
+    expect(AppConfig.isGoogleOAuthConfigured, isFalse);
+  });
+
+  test('local .env asset is bundled and loadable when present', () async {
+    try {
+      await dotenv.load(fileName: '.env');
+    } catch (_) {
+      return; // Fresh clone without a local .env — covered by the example test.
+    }
+    expect(dotenv.isInitialized, isTrue);
+    expect(AppConfig.nvidiaApiBaseUrl, isNotEmpty);
+    expect(AppConfig.nvidiaDefaultModel, isNotEmpty);
   });
 }

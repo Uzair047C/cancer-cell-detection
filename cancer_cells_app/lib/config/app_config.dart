@@ -20,7 +20,7 @@ class AppConfig {
   static const String defaultNvidiaApiBaseUrl =
       'https://integrate.api.nvidia.com/v1';
   static const String defaultNvidiaModel =
-      'meta/llama-3.2-11b-vision-instruct';
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
   /// Vision models that are commonly available on the NVIDIA API catalog.
   /// The model field in Profile is free-text, so any VLM served at the base
@@ -28,6 +28,7 @@ class AppConfig {
   static const List<String> nvidiaSuggestedModels = [
     'meta/llama-3.2-11b-vision-instruct',
     'meta/llama-3.2-90b-vision-instruct',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     'nvidia/llama-3.1-nemotron-nano-vl-8b-v1',
     'microsoft/phi-3.5-vision-instruct',
     'google/gemma-3-27b-it',

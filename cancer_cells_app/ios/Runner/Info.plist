@@ -6,10 +6,9 @@
 	<string>medAI needs access to your photo library to select a brain MRI image for analysis.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>medAI needs access to the camera so you can photograph a scan for analysis.</string>
-	<!-- Google Sign-In (iOS): replace with the REVERSED_CLIENT_ID and client ID from
-	     GoogleService-Info.plist / Google Cloud Console once your iOS OAuth client exists. -->
+	<!-- Google Sign-In (iOS): iOS OAuth client for bundle com.medai.cancerCellsApp. -->
 	<key>GIDClientID</key>
-	<string>REPLACE_ME_IOS_CLIENT_ID.apps.googleusercontent.com</string>
+	<string>278134327385-2pjr3r3f44amjsffm8q1osfu9gq6hfbj.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -17,7 +16,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>REPLACE_ME_REVERSED_CLIENT_ID</string>
+				<string>com.googleusercontent.apps.278134327385-2pjr3r3f44amjsffm8q1osfu9gq6hfbj</string>
 			</array>
 		</dict>
 	</array>

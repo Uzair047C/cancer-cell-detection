@@ -80,6 +80,37 @@ void main() {
     expect(analysis.result.model, 'meta/llama-3.2-11b-vision-instruct');
   });
 
+  test('accepts a base URL that already ends with /chat/completions',
+      () async {
+    late Uri sentUri;
+    final client = MockClient((request) async {
+      sentUri = request.url;
+      return http.Response(
+        jsonEncode({
+          'choices': [
+            {
+              'message': {
+                'content': '{"has_tumor": false, "confidence": 80}',
+              },
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    final service = VlmService(client: client);
+
+    await service.analyzeImage(
+      imageBytes: _makeTestImage(),
+      filename: 'scan.png',
+      apiKey: 'nvapi-test-key',
+      model: 'test/model',
+      baseUrl: 'https://example.test/v1/chat/completions/',
+    );
+
+    expect(sentUri.toString(), 'https://example.test/v1/chat/completions');
+  });
+
   test('maps 401 responses to an actionable VlmException', () async {
     final client = MockClient(
       (_) async => http.Response(
