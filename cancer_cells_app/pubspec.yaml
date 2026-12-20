@@ -44,9 +44,9 @@ dependencies:
   pdf: ^3.14.0
   printing: ^6.0.0
   intl: ^0.20.3
-  http: ^1.7.0
   path: ^1.9.1
   flutter_dotenv: ^6.0.2
+  flutter_litert: ^4.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -71,11 +71,13 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # App configuration loaded at startup by flutter_dotenv (lib/config/app_config.dart).
+  # App configuration loaded at startup by flutter_dotenv (lib/config/app_config.dart),
+  # Roboto fonts for PDF reports, and the on-device TFLite model.
   assets:
     - .env
     - .env.example
     - assets/fonts/
+    - assets/models/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,18 +1,16 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cancer_cells_app/app_scope.dart';
 import 'package:cancer_cells_app/config/app_theme.dart';
+import 'package:cancer_cells_app/models/prediction_result.dart';
 import 'package:cancer_cells_app/screens/home_screen.dart';
 import 'package:cancer_cells_app/services/auth_service.dart';
+import 'package:cancer_cells_app/services/chat_controller.dart';
 import 'package:cancer_cells_app/services/report_store.dart';
-import 'package:cancer_cells_app/services/settings_store.dart';
-import 'package:cancer_cells_app/services/vlm_service.dart';
+import 'package:cancer_cells_app/services/tumor_classifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -48,6 +46,27 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getApplicationDocumentsPath() async => documentsPath;
 }
 
+class _FakeClassifier implements TumorClassifier {
+  int calls = 0;
+
+  @override
+  Future<PredictionResult> classify(Uint8List imageBytes) async {
+    calls++;
+    return const PredictionResult(
+      hasTumor: true,
+      label: 'Tumor Present',
+      confidence: 91,
+      summary: 'Mass detected in the left hemisphere.',
+      findings: 'A hyperintense lesion is visible with mild mass effect.',
+      model: 'fake-classifier',
+      latencyMs: 42,
+    );
+  }
+
+  @override
+  void dispose() {}
+}
+
 Uint8List _makePng({int width = 160, int height = 120}) {
   final image = img.Image(width: width, height: height);
   for (int y = 0; y < height; y++) {
@@ -77,7 +96,7 @@ Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
 }
 
 void main() {
-  testWidgets('full scan flow: pick, analyze via mocked VLM, save report',
+  testWidgets('full scan flow: pick, classify on-device, save report, ask AI',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
@@ -100,45 +119,18 @@ void main() {
     await auth.init();
     auth.continueOffline();
 
-    final settings = SettingsStore();
-    await settings.load();
-    await settings.save(
-      apiKey: 'nvapi-test-key',
-      model: 'test/vision-model',
-      baseUrl: 'https://example.test/v1',
-    );
-
     final reports = ReportStore();
     await reports.load();
 
-    final client = MockClient((request) async {
-      expect(request.headers['Authorization'], 'Bearer nvapi-test-key');
-      return http.Response(
-        jsonEncode({
-          'choices': [
-            {
-              'message': {
-                'content':
-                    '{"has_tumor": true, "label": "Tumor Present", '
-                    '"confidence": 91, "summary": "Mass detected in the '
-                    'left hemisphere.", "findings": "A hyperintense lesion '
-                    'is visible with mild mass effect."}',
-              },
-            },
-          ],
-        }),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
-    });
-    final vlm = VlmService(client: client);
+    final classifier = _FakeClassifier();
+    final chat = ChatController();
 
     await tester.pumpWidget(
       AppScope(
         auth: auth,
-        settings: settings,
         reports: reports,
-        vlm: vlm,
+        classifier: classifier,
+        chat: chat,
         child: MaterialApp(
           theme: buildAppTheme(),
           home: const HomeScreen(),
@@ -152,7 +144,7 @@ void main() {
     await _waitFor(tester, () => find.text('scan.png').evaluate().isNotEmpty);
     expect(find.textContaining('160 × 120'), findsOneWidget);
 
-    // 2. Analyze: mocked VLM + real isolate for the processed variants.
+    // 2. Analyze: fake on-device classifier + real isolate for the variants.
     await tester.tap(find.text('Analyze scan'));
     await _waitFor(
       tester,
@@ -162,6 +154,7 @@ void main() {
     );
 
     // 3. Result card, report reference, and processed gallery are shown.
+    expect(classifier.calls, 1);
     expect(find.text('Tumor Present'), findsWidgets);
     expect(find.textContaining('Report CC-'), findsOneWidget);
     expect(find.text('91.0%'), findsOneWidget);
@@ -181,7 +174,19 @@ void main() {
     expect(saved.first.imageHeight, 120);
     expect(saved.first.result.hasTumor, isTrue);
     expect(saved.first.result.confidence, 91);
-    expect(saved.first.result.model, 'test/vision-model');
+    expect(saved.first.result.model, 'fake-classifier');
     expect(File(saved.first.imagePath).existsSync(), isTrue);
+
+    // 5. "Ask medAI about this scan" opens the Chat tab with scan context.
+    await tester.ensureVisible(find.text('Ask medAI about this scan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ask medAI about this scan'));
+    await tester.pumpAndSettle();
+    expect(find.text('SCAN CONTEXT'), findsOneWidget);
+    expect(find.textContaining('Here is your scan summary'), findsOneWidget);
+    expect(
+      find.textContaining('Classification: Tumor Present'),
+      findsWidgets,
+    );
   });
 }

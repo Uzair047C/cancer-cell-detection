@@ -10,16 +10,18 @@ import '../models/prediction_result.dart';
 import '../models/scan_report.dart';
 import '../services/image_processor.dart';
 import '../services/pdf_report_service.dart';
-import '../services/vlm_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/outcome_card.dart';
 import '../widgets/variant_gallery.dart';
 
-/// "New Examination" tab: pick an image, send it to the NVIDIA VLM, show the
-/// classification + processed views, and save the report locally.
+/// "New Examination" tab: pick an image, run the on-device brain-tumor
+/// classifier, show the classification + processed views, and save the report.
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key});
+  const ScanScreen({super.key, this.onOpenChat});
+
+  /// Switches the home shell to the Chat tab.
+  final VoidCallback? onOpenChat;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -47,11 +49,6 @@ class _ScanScreenState extends State<ScanScreen> {
     } catch (_) {
       return false;
     }
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 
   Future<void> _pick(ImageSource source) async {
@@ -114,17 +111,8 @@ class _ScanScreenState extends State<ScanScreen> {
     if (bytes == null || _analyzing) return;
 
     final scope = AppScope.of(context);
-    final settings = scope.settings;
+    final classifier = scope.classifier;
     final auth = scope.auth;
-
-    if (!settings.hasApiKey) {
-      setState(() {
-        _error =
-            'No NVIDIA API key configured yet. Open the Profile tab → '
-            'NVIDIA VLM API to add your key (starts with nvapi-).';
-      });
-      return;
-    }
 
     setState(() {
       _analyzing = true;
@@ -132,21 +120,14 @@ class _ScanScreenState extends State<ScanScreen> {
       _result = null;
       _variants = null;
       _savedReport = null;
-      _stage = 'Preparing image…';
+      _stage = 'Running on-device model…';
     });
 
-    // Processed views are generated on-device while the API call is in flight.
+    // Processed views are generated on-device while the model runs.
     final variantsFuture = compute(generateVariants, bytes);
 
     try {
-      setState(() => _stage = 'Analyzing scan with ${settings.model}…');
-      final VlmAnalysis analysis = await scope.vlm.analyzeImage(
-        imageBytes: bytes,
-        filename: _filename ?? 'scan',
-        apiKey: settings.apiKey,
-        model: settings.model,
-        baseUrl: settings.baseUrl,
-      );
+      final PredictionResult result = await classifier.classify(bytes);
 
       setState(() => _stage = 'Finishing up…');
 
@@ -164,9 +145,9 @@ class _ScanScreenState extends State<ScanScreen> {
           ownerId: auth.ownerId,
           originalBytes: bytes,
           filename: _filename ?? 'scan',
-          imageWidth: analysis.imageWidth,
-          imageHeight: analysis.imageHeight,
-          result: analysis.result,
+          imageWidth: _dimensions?.width ?? 0,
+          imageHeight: _dimensions?.height ?? 0,
+          result: result,
         );
       } catch (e) {
         saveWarning = 'Analysis finished, but saving the report failed: $e';
@@ -174,7 +155,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
       if (!mounted) return;
       setState(() {
-        _result = analysis.result;
+        _result = result;
         _variants = variants;
         _savedReport = saved;
         _error = saveWarning;
@@ -185,7 +166,9 @@ class _ScanScreenState extends State<ScanScreen> {
       variantsFuture.ignore();
       if (!mounted) return;
       setState(() {
-        _error = e is VlmException ? e.message : 'Analysis failed: $e';
+        _error = e is FormatException
+            ? e.message
+            : 'Analysis failed: $e';
         _analyzing = false;
         _stage = '';
       });
@@ -222,6 +205,23 @@ class _ScanScreenState extends State<ScanScreen> {
         );
       }
     }
+  }
+
+  void _askAiAboutScan() {
+    final result = _result;
+    if (result == null) return;
+    final scope = AppScope.of(context);
+    final contextLine = 'File: ${_filename ?? 'scan'}, '
+        'Classification: ${result.label}, '
+        'Confidence: ${formatConfidence(result.confidence)}, '
+        'Model: ${result.model}';
+    scope.chat.setContext(contextLine);
+    scope.chat.send(
+      'My scan was classified as "${result.label}" with '
+      '${formatConfidence(result.confidence)} confidence. Can you explain '
+      'what this means and what I should know?',
+    );
+    widget.onOpenChat?.call();
   }
 
   @override
@@ -270,7 +270,7 @@ class _ScanScreenState extends State<ScanScreen> {
             const SizedBox(height: 4),
             const Text(
               'Choose a brain MRI image (JPEG, PNG, TIFF or WebP). The scan '
-              'is analyzed by an NVIDIA-hosted vision-language model.',
+              'is analyzed on-device by the bundled brain-tumor classifier.',
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
@@ -411,8 +411,8 @@ class _ScanScreenState extends State<ScanScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Results are generated by an AI vision model and saved to My '
-              'Reports. This is not a medical diagnosis.',
+              'Results are generated on-device by the brain-tumor classifier '
+              'and saved to My Reports. This is not a medical diagnosis.',
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
@@ -450,7 +450,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'Vision models usually take 5–20 seconds to respond.',
+                    'On-device inference usually takes a few seconds.',
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ],
@@ -509,6 +509,15 @@ class _ScanScreenState extends State<ScanScreen> {
                     _variants == null || _variants!.isEmpty ? null : _printPdf,
                 icon: const Icon(Icons.print_outlined, size: 20),
                 label: const Text('Print / Save PDF'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _askAiAboutScan,
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+                label: const Text('Ask medAI about this scan'),
               ),
             ),
             const SizedBox(height: 8),

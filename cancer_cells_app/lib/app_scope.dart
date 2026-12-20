@@ -1,25 +1,25 @@
 import 'package:flutter/widgets.dart';
 
 import 'services/auth_service.dart';
+import 'services/chat_controller.dart';
 import 'services/report_store.dart';
-import 'services/settings_store.dart';
-import 'services/vlm_service.dart';
+import 'services/tumor_classifier.dart';
 
 /// Provides the app-wide service instances to the widget tree.
 class AppScope extends InheritedWidget {
   const AppScope({
     super.key,
     required this.auth,
-    required this.settings,
     required this.reports,
-    required this.vlm,
+    required this.classifier,
+    required this.chat,
     required super.child,
   });
 
   final AuthService auth;
-  final SettingsStore settings;
   final ReportStore reports;
-  final VlmService vlm;
+  final TumorClassifier classifier;
+  final ChatController chat;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -30,7 +30,7 @@ class AppScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
       auth != oldWidget.auth ||
-      settings != oldWidget.settings ||
       reports != oldWidget.reports ||
-      vlm != oldWidget.vlm;
+      classifier != oldWidget.classifier ||
+      chat != oldWidget.chat;
 }

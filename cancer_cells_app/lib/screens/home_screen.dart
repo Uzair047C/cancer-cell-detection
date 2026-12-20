@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../config/app_theme.dart';
 import '../widgets/brand.dart';
+import 'chat_screen.dart';
 import 'profile_screen.dart';
 import 'reports_screen.dart';
 import 'scan_screen.dart';
 
-/// Main shell after sign-in: Scan / Reports / Profile tabs.
+/// Main shell after sign-in: Scan / Reports / Chat / Profile tabs.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -16,7 +17,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const int _chatTab = 2;
+
   int _index = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.of(context);
+    // Keep the assistant conversation scoped to the signed-in user.
+    scope.chat.setOwner(scope.auth.ownerId);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,10 +78,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           body: IndexedStack(
             index: _index,
-            children: const [
-              ScanScreen(),
-              ReportsScreen(),
-              ProfileScreen(),
+            children: [
+              ScanScreen(
+                onOpenChat: () => setState(() => _index = _chatTab),
+              ),
+              const ReportsScreen(),
+              const ChatScreen(),
+              const ProfileScreen(),
             ],
           ),
           bottomNavigationBar: NavigationBar(
@@ -86,6 +100,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icon(Icons.history_outlined),
                 selectedIcon: Icon(Icons.history),
                 label: 'Reports',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.chat_bubble_outline_rounded),
+                selectedIcon: Icon(Icons.chat_bubble_rounded),
+                label: 'Chat',
               ),
               NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),

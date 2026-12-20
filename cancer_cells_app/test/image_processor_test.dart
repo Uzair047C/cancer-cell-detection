@@ -43,28 +43,21 @@ void main() {
     });
   });
 
-  group('prepareImageForVlm', () {
-    test('downscales the longest side to maxDimension and keeps the original '
-        'dimensions in the result', () {
-      final bytes = _makeTestImage(width: 400, height: 200);
-      final prepared = prepareImageForVlm(bytes, maxDimension: 100);
+  group('preprocessForModel', () {
+    test('returns a 128x128x3 tensor with values normalized to 0-1', () {
+      final bytes = _makeTestImage(width: 200, height: 100);
+      final input = preprocessForModel(bytes);
 
-      expect(prepared.width, 400);
-      expect(prepared.height, 200);
-
-      final decoded = img.decodeJpg(prepared.jpegBytes);
-      expect(decoded, isNotNull);
-      expect(decoded!.width, 100);
-      expect(decoded.height, 50);
+      expect(input.length, 128 * 128 * 3);
+      expect(input.every((v) => v >= 0.0 && v <= 1.0), isTrue);
+      expect(input.any((v) => v > 0.5), isTrue);
     });
 
-    test('does not upscale small images', () {
-      final bytes = _makeTestImage(width: 80, height: 60);
-      final prepared = prepareImageForVlm(bytes, maxDimension: 1024);
-
-      final decoded = img.decodeJpg(prepared.jpegBytes)!;
-      expect(decoded.width, 80);
-      expect(decoded.height, 60);
+    test('throws FormatException for invalid bytes', () {
+      expect(
+        () => preprocessForModel(Uint8List.fromList([1, 2, 3])),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 

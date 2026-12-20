@@ -4,91 +4,25 @@ import '../app_scope.dart';
 import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../services/auth_service.dart';
-import '../services/settings_store.dart';
 import '../widgets/error_banner.dart';
 
-/// Profile & settings: account info, NVIDIA VLM API configuration, Firebase
-/// setup status, and sign out.
-class ProfileScreen extends StatefulWidget {
+/// Profile & settings: account info, on-device model info, Firebase setup
+/// status, and sign out.
+class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  final TextEditingController _apiKeyController = TextEditingController();
-  final TextEditingController _modelController = TextEditingController();
-  final TextEditingController _baseUrlController = TextEditingController();
-
-  bool _initialized = false;
-  bool _obscureKey = true;
-  bool _saving = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_initialized) {
-      final settings = AppScope.of(context).settings;
-      _apiKeyController.text = settings.apiKey;
-      _modelController.text = settings.model;
-      _baseUrlController.text = settings.baseUrl;
-      _initialized = true;
-    }
-  }
-
-  @override
-  void dispose() {
-    _apiKeyController.dispose();
-    _modelController.dispose();
-    _baseUrlController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveSettings() async {
-    if (_saving) return;
-    final settings = AppScope.of(context).settings;
-    setState(() => _saving = true);
-    try {
-      await settings.save(
-        apiKey: _apiKeyController.text,
-        model: _modelController.text,
-        baseUrl: _baseUrlController.text,
-      );
-      _apiKeyController.text = settings.apiKey;
-      _modelController.text = settings.model;
-      _baseUrlController.text = settings.baseUrl;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('NVIDIA VLM settings saved.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save settings: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final scope = AppScope.of(context);
-    final auth = scope.auth;
-    final settings = scope.settings;
-
+    final auth = AppScope.of(context).auth;
     return ListenableBuilder(
-      listenable: Listenable.merge([auth, settings]),
+      listenable: auth,
       builder: (context, _) {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             _buildUserCard(auth),
             const SizedBox(height: 12),
-            _buildVlmSettingsCard(settings),
+            _buildModelCard(),
             const SizedBox(height: 12),
             _buildSetupStatusCard(auth),
             const SizedBox(height: 12),
@@ -185,18 +119,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildVlmSettingsCard(SettingsStore settings) {
-    return Card(
+  Widget _buildModelCard() {
+    return const Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'NVIDIA VLM API',
+                    'Prediction model',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -205,106 +139,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
                 StatusPill(
-                  label: settings.hasApiKey ? 'Configured' : 'Not configured',
-                  color:
-                      settings.hasApiKey ? AppColors.teal : AppColors.finding,
-                  background: settings.hasApiKey
-                      ? AppColors.routineBg
-                      : AppColors.findingBg,
+                  label: 'On-device',
+                  color: AppColors.teal,
+                  background: AppColors.routineBg,
+                  icon: Icons.memory_rounded,
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'Scans are sent to the NVIDIA API catalog for analysis. Get an '
-              'API key from build.nvidia.com.',
+            SizedBox(height: 10),
+            _InfoRow(
+              label: 'Model',
+              value: 'brain_tumor_classifier.tflite',
+            ),
+            _InfoRow(
+              label: 'Architecture',
+              value: 'CNN · 4 conv blocks · dense 256 · sigmoid',
+            ),
+            _InfoRow(
+              label: 'Input',
+              value: '128 × 128 RGB, pixel values 0–1',
+            ),
+            _InfoRow(
+              label: 'Decision rule',
+              value: 'Tumor probability > 0.5 → Tumor Present',
+            ),
+            SizedBox(height: 10),
+            Text(
+              'The Keras brain-tumor classifier from the original project is '
+              'bundled as a TensorFlow Lite (LiteRT) model and runs entirely '
+              'on this device — no image or API key leaves the phone.',
               style: TextStyle(
                 fontSize: 12.5,
-                height: 1.4,
+                height: 1.45,
                 color: AppColors.muted,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _apiKeyController,
-              obscureText: _obscureKey,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: 'API key',
-                hintText: 'nvapi-…',
-                helperText:
-                    'Stored on this device only. You can also set NVIDIA_API_KEY '
-                    'in the .env file (see README).',
-                helperMaxLines: 2,
-                prefixIcon: const Icon(Icons.key_outlined),
-                suffixIcon: IconButton(
-                  tooltip: _obscureKey ? 'Show key' : 'Hide key',
-                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
-                  icon: Icon(
-                    _obscureKey
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _modelController,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Vision model',
-                prefixIcon: Icon(Icons.memory_rounded),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: AppConfig.nvidiaSuggestedModels
-                  .map(
-                    (model) => ActionChip(
-                      label: Text(
-                        model,
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        setState(() => _modelController.text = model);
-                      },
-                    ),
-                  )
-                  .toList(),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _baseUrlController,
-              autocorrect: false,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'API base URL',
-                prefixIcon: Icon(Icons.link_rounded),
-                helperText:
-                    'Must include /v1 — e.g. https://integrate.api.nvidia.com/v1',
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _saveSettings,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.save_outlined, size: 20),
-                label: Text(_saving ? 'Saving…' : 'Save API settings'),
               ),
             ),
           ],
@@ -390,8 +257,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             SizedBox(height: 8),
             Text(
-              'Predictions are produced by an NVIDIA-hosted vision-language '
-              'model from the uploaded scan. The processed views (CLAHE, '
+              'Predictions are produced on-device by the bundled brain-tumor '
+              'classifier (the Keras model from the original project, '
+              'converted to TensorFlow Lite). The processed views (CLAHE, '
               'heatmap, Canny edges, morphology, contours) are generated '
               'on-device for visual reference.',
               style: TextStyle(

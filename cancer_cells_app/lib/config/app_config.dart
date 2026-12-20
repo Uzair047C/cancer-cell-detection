@@ -3,11 +3,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Central place for every credential and endpoint the app needs.
 ///
-/// Values are read from the `.env` asset (loaded in `main.dart` via
-/// `flutter_dotenv`) — see `.env.example` for the full list and README.md for
-/// how to obtain each value. Compile-time `--dart-define` values and defaults
-/// are used as fallbacks when a key is missing or `.env` was not loaded
-/// (e.g. in unit tests).
+/// Firebase / Google OAuth values are read from the `.env` asset (loaded in
+/// `main.dart` via `flutter_dotenv`) — see `.env.example` for the full list
+/// and README.md for how to obtain each value. Defaults are used as fallbacks
+/// when a key is missing or `.env` was not loaded (e.g. in unit tests).
 class AppConfig {
   AppConfig._();
 
@@ -16,23 +15,13 @@ class AppConfig {
   static const String androidPackageName = 'com.medai.cancer_cells_app';
   static const String iosBundleId = 'com.medai.cancerCellsApp';
 
-  // ── Defaults ───────────────────────────────────────────────────────────────
-  static const String defaultNvidiaApiBaseUrl =
-      'https://integrate.api.nvidia.com/v1';
-  static const String defaultNvidiaModel =
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
-
-  /// Vision models that are commonly available on the NVIDIA API catalog.
-  /// The model field in Profile is free-text, so any VLM served at the base
-  /// URL can be typed in.
-  static const List<String> nvidiaSuggestedModels = [
-    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-    'nvidia/nemotron-3.5-super-vl-120b-a12b',
-    'moonshotai/kimi-k3.1-pro',
-    'qwen/qwen4-35b-a3b',
-    'google/gemma-3-12b-it',
-    'nvidia/cosmos-reason2-8b',
-  ];
+  // ── On-device prediction model ─────────────────────────────────────────────
+  /// Keras brain-tumor classifier converted to TensorFlow Lite (see
+  /// `tools/convert_model.py`) and bundled with the app.
+  static const String modelAsset =
+      'assets/models/brain_tumor_classifier.tflite';
+  static const String modelDisplayName = 'brain_tumor_classifier (on-device CNN)';
+  static const int modelInputSize = 128;
 
   // ── Firebase project options ───────────────────────────────────────────────
   static String get firebaseProjectId => _env('FIREBASE_PROJECT_ID');
@@ -56,25 +45,6 @@ class AppConfig {
 
   /// iOS client ID — also used as `FirebaseOptions.clientId` on iOS.
   static String get googleIosClientId => _env('GOOGLE_IOS_CLIENT_ID');
-
-  // ── NVIDIA VLM API ─────────────────────────────────────────────────────────
-  /// Key from `.env` (`NVIDIA_API_KEY`), or a compile-time
-  /// `--dart-define=NVIDIA_API_KEY=...`, or empty. The key can also be entered
-  /// in the app under Profile → NVIDIA VLM API.
-  static String get nvidiaApiKeyDefault => _env(
-        'NVIDIA_API_KEY',
-        fallback: const String.fromEnvironment('NVIDIA_API_KEY'),
-      );
-
-  static String get nvidiaApiBaseUrl => _env(
-        'NVIDIA_API_BASE_URL',
-        fallback: defaultNvidiaApiBaseUrl,
-      );
-
-  static String get nvidiaDefaultModel => _env(
-        'NVIDIA_VLM_MODEL',
-        fallback: defaultNvidiaModel,
-      );
 
   // ── Derived helpers ────────────────────────────────────────────────────────
   static bool get isFirebaseConfigured {

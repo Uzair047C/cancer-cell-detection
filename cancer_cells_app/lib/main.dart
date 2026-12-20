@@ -6,15 +6,15 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app.dart';
 import 'app_scope.dart';
 import 'services/auth_service.dart';
+import 'services/chat_controller.dart';
 import 'services/report_store.dart';
-import 'services/settings_store.dart';
-import 'services/vlm_service.dart';
+import 'services/tumor_classifier.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load credentials and endpoints from the `.env` asset (see .env.example).
-  // Fall back to `.env.example` if `.env` is missing so fresh clones still run.
+  // Load Firebase / Google OAuth values from the `.env` asset (see
+  // .env.example). Fall back to `.env.example` so fresh clones still run.
   try {
     await dotenv.load(fileName: '.env');
   } catch (_) {
@@ -26,19 +26,19 @@ Future<void> main() async {
   }
 
   final auth = AuthService();
-  final settings = SettingsStore();
   final reports = ReportStore();
-  final vlm = VlmService();
+  final classifier = TfliteTumorClassifier();
+  final chat = ChatController();
 
-  await Future.wait([settings.load(), reports.load()]);
+  await reports.load();
   unawaited(auth.init());
 
   runApp(
     AppScope(
       auth: auth,
-      settings: settings,
       reports: reports,
-      vlm: vlm,
+      classifier: classifier,
+      chat: chat,
       child: const CancerCellsApp(),
     ),
   );

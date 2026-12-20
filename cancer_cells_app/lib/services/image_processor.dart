@@ -43,20 +43,6 @@ class ImageDimensions {
   final int height;
 }
 
-/// Image resized and JPEG-encoded for the NVIDIA VLM request, together with
-/// the original (orientation-corrected) dimensions.
-class PreparedImage {
-  const PreparedImage({
-    required this.jpegBytes,
-    required this.width,
-    required this.height,
-  });
-
-  final Uint8List jpegBytes;
-  final int width;
-  final int height;
-}
-
 class ProcessedVariant {
   const ProcessedVariant({
     required this.key,
@@ -82,25 +68,30 @@ ImageDimensions readImageDimensions(Uint8List bytes) {
   return ImageDimensions(oriented.width, oriented.height);
 }
 
-/// Downscales the image to at most [maxDimension] on its longest side and
-/// encodes it as JPEG for the VLM API payload.
-PreparedImage prepareImageForVlm(
-  Uint8List bytes, {
-  int maxDimension = 1024,
-}) {
-  final oriented = _decodeOriented(bytes);
+/// Decodes the image and builds the model input tensor: RGB, 128×128,
+/// pixel values scaled to 0–1, flattened NHWC float32.
+///
+/// This mirrors the original Python preprocessing:
+/// `Image.open(...).convert("RGB").resize((128, 128)) / 255.0`.
+Float32List preprocessForModel(Uint8List imageBytes) {
+  const size = 128;
+  final oriented = _decodeOriented(imageBytes);
   if (oriented == null) {
     throw const FormatException('Unsupported or corrupted image file.');
   }
-  final originalWidth = oriented.width;
-  final originalHeight = oriented.height;
-  final resized = _fitWithin(oriented, maxDimension);
-  final rgb = _toRgb8(resized);
-  return PreparedImage(
-    jpegBytes: img.encodeJpg(rgb, quality: 85),
-    width: originalWidth,
-    height: originalHeight,
+  final resized = img.copyResize(
+    oriented,
+    width: size,
+    height: size,
+    interpolation: img.Interpolation.cubic,
   );
+  final rgbImage = _toRgb8(resized);
+  final rgb = rgbImage.getBytes(order: img.ChannelOrder.rgb);
+  final input = Float32List(size * size * 3);
+  for (int i = 0; i < input.length; i++) {
+    input[i] = rgb[i] / 255.0;
+  }
+  return input;
 }
 
 /// Generates the six processed views (original, CLAHE, heatmap, Canny edges,
