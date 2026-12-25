@@ -41,6 +41,15 @@ class LocalAssistant {
           'qualified clinician.';
     }
 
+    // Comparison between tumor and no-tumor results.
+    if (RegExp(
+            r'\b(difference|compare|comparison|versus|vs)\b.*'
+            r'\b(tumou?r|positive)\b.*'
+            r'\b(no tumou?r|non.?tumou?r|negative|normal)\b')
+        .hasMatch(q)) {
+      return _difference;
+    }
+
     // Questions about the current scan / report.
     if (RegExp(
             r'\b(my scan|this scan|my result|my report|the result|the report|'
@@ -155,12 +164,14 @@ class LocalAssistant {
           'The classifier flagged a possible tumor (probability above 50%). '
           'Treat this as a prompt for clinical review, not a diagnosis. A '
           'radiologist or clinician should review the original image and '
-          'decide whether further imaging or tests are needed.';
+          'decide whether further imaging or tests are needed.\n\n'
+          '$_difference';
     }
     return 'Here is your scan summary: $scanContext\n\n'
         'The classifier did not detect a tumor (probability 50% or below). '
         'That is reassuring, though it is not a guarantee. If you have '
-        'symptoms, share the scan with a clinician.';
+        'symptoms, share the scan with a clinician.\n\n'
+        '$_difference';
   }
 
   static String _explainTumorPresent(String? scanContext) {
@@ -184,6 +195,16 @@ class LocalAssistant {
     }
     return base;
   }
+
+  static const String _difference =
+      '"Tumor Present" vs "No Tumor":\n'
+      '• Tumor Present — the on-device CNN estimated a tumor probability above '
+      '50% and flagged abnormal tissue density. It is a screening signal, not '
+      'a diagnosis.\n'
+      '• No Tumor — the model estimated a probability of 50% or less and did '
+      'not detect a significant abnormality.\n'
+      'In both cases the result is a screening aid; a clinician should review '
+      'the image and decide on further tests.';
 
   static const String _howItWorks =
       'The app runs a convolutional neural network fully on-device (no '

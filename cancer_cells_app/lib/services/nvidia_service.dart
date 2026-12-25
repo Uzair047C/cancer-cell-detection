@@ -23,7 +23,7 @@ class NvidiaException implements Exception {
 /// Configuration comes from `.env`:
 ///   NVIDIA_API_BASE_URL=https://integrate.api.nvidia.com/v1
 ///   NVIDIA_API_KEY=nvapi-...
-///   NVIDIA_MODEL=nvidia/nemotron-3-ultra-550b-a55b
+///   NVIDIA_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
 class NvidiaService {
   NvidiaService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -101,10 +101,9 @@ class NvidiaService {
           ? choices.first as Map<String, dynamic>
           : null;
       final message = first?['message'] as Map<String, dynamic>?;
-      final content = (message?['content'] as String?)?.trim() ?? '';
+      final content = _cleanReply(message?['content'] as String?);
       if (content.isNotEmpty) return content;
-      final reasoning =
-          (message?['reasoning_content'] as String?)?.trim() ?? '';
+      final reasoning = _cleanReply(message?['reasoning_content'] as String?);
       if (reasoning.isNotEmpty) return reasoning;
       throw const NvidiaException(
         'The online assistant returned an empty reply.',
@@ -153,6 +152,15 @@ class NvidiaService {
     ];
   }
 
+  String _cleanReply(String? raw) {
+    if (raw == null) return '';
+    // Turn markdown bullets into a plain bullet and remove all asterisks so
+    // replies render cleanly in the chat bubble.
+    var cleaned = raw.replaceAll(RegExp(r'^\s*\*\s+', multiLine: true), '• ');
+    cleaned = cleaned.replaceAll('*', '');
+    return cleaned.trim();
+  }
+
   String _systemPrompt(String? scanContext) {
     final buffer = StringBuffer(
       'You are medAI Assistant, the AI assistant inside a medical imaging app. '
@@ -161,7 +169,13 @@ class NvidiaService {
       'You can receive images and extracted PDF text as attachments. '
       'You are not a doctor and must not diagnose. Always recommend that the '
       'user discuss results with a qualified clinician. Be concise, clear, and '
-      'empathetic.',
+      'empathetic. Do not use markdown asterisks in your replies. '
+      'Whenever you discuss a scan result or report, include a concise summary '
+      'of the difference between "Tumor Present" and "No Tumor": '
+      'Tumor Present means the classifier estimated a tumor probability above '
+      '50% and flagged abnormal tissue density; No Tumor means a probability of '
+      '50% or less with no significant abnormality detected. Both are screening '
+      'signals, not diagnoses.',
     );
     if (scanContext != null && scanContext.trim().isNotEmpty) {
       buffer.write(
