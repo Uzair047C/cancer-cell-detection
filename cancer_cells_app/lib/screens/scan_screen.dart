@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
@@ -214,12 +215,15 @@ class _ScanScreenState extends State<ScanScreen> {
     final contextLine = 'File: ${_filename ?? 'scan'}, '
         'Classification: ${result.label}, '
         'Confidence: ${formatConfidence(result.confidence)}, '
-        'Model: ${result.model}';
+        'Model: ${result.model}, '
+        'Findings: ${result.findings}';
     scope.chat.setContext(contextLine);
-    scope.chat.send(
-      'My scan was classified as "${result.label}" with '
-      '${formatConfidence(result.confidence)} confidence. Can you explain '
-      'what this means and what I should know?',
+    unawaited(
+      scope.chat.send(
+        'My scan was classified as "${result.label}" with '
+        '${formatConfidence(result.confidence)} confidence. Can you explain '
+        'what this means and what I should know?',
+      ),
     );
     widget.onOpenChat?.call();
   }

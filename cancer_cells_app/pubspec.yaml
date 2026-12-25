@@ -47,6 +47,9 @@ dependencies:
   path: ^1.9.1
   flutter_dotenv: ^6.0.2
   flutter_litert: ^4.5.0
+  http: ^1.7.0
+  file_picker: ^13.6.3
+  syncfusion_flutter_pdf: ^36.1.30
 dev_dependencies:
   flutter_test:
     sdk: flutter

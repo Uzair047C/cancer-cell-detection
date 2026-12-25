@@ -7,6 +7,7 @@ import 'app.dart';
 import 'app_scope.dart';
 import 'services/auth_service.dart';
 import 'services/chat_controller.dart';
+import 'services/nvidia_service.dart';
 import 'services/report_store.dart';
 import 'services/tumor_classifier.dart';
 
@@ -28,7 +29,7 @@ Future<void> main() async {
   final auth = AuthService();
   final reports = ReportStore();
   final classifier = TfliteTumorClassifier();
-  final chat = ChatController();
+  final chat = ChatController(nvidia: NvidiaService());
 
   await reports.load();
   unawaited(auth.init());

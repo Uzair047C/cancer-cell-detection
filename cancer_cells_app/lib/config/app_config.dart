@@ -46,6 +46,25 @@ class AppConfig {
   /// iOS client ID — also used as `FirebaseOptions.clientId` on iOS.
   static String get googleIosClientId => _env('GOOGLE_IOS_CLIENT_ID');
 
+  // ── NVIDIA Inference API (chatbot) ─────────────────────────────────────────
+  /// OpenAI-compatible base URL for NVIDIA's hosted inference API.
+  static String get nvidiaApiBaseUrl => _env(
+        'NVIDIA_API_BASE_URL',
+        fallback: 'https://integrate.api.nvidia.com/v1',
+      );
+
+  /// NVIDIA API key (`nvapi-…`) used by the online assistant.
+  static String get nvidiaApiKey => _env('NVIDIA_API_KEY');
+
+  /// Model id sent to the NVIDIA chat-completions endpoint.
+  static String get nvidiaModel => _env(
+        'NVIDIA_MODEL',
+        fallback: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      );
+
+  static bool get isNvidiaConfigured =>
+      !_isPlaceholder(nvidiaApiBaseUrl) && !_isPlaceholder(nvidiaApiKey);
+
   // ── Derived helpers ────────────────────────────────────────────────────────
   static bool get isFirebaseConfigured {
     if (_isPlaceholder(firebaseProjectId) ||

@@ -1,10 +1,20 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../app_scope.dart';
 import '../config/app_theme.dart';
+import '../models/chat_attachment.dart';
 import '../models/chat_message.dart';
 import '../services/chat_controller.dart';
 import '../services/local_assistant.dart';
+import '../widgets/error_banner.dart';
+
+enum _AttachmentChoice { gallery, camera, pdf }
 
 /// "Chat" tab: conversation with the built-in medAI Assistant.
 class ChatScreen extends StatefulWidget {
@@ -18,7 +28,10 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
+  final ImagePicker _imagePicker = ImagePicker();
   ChatController? _chat;
+  ChatAttachment? _pendingAttachment;
+  bool _pickingAttachment = false;
 
   @override
   void didChangeDependencies() {
@@ -54,11 +67,135 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _pickAttachment() async {
+    if (_pickingAttachment || _chat?.isSending == true) return;
+    final choice = await showModalBottomSheet<_AttachmentChoice>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Image from gallery'),
+              onTap: () => Navigator.pop(context, _AttachmentChoice.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, _AttachmentChoice.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('PDF document'),
+              onTap: () => Navigator.pop(context, _AttachmentChoice.pdf),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == _AttachmentChoice.gallery) {
+      await _pickImage(ImageSource.gallery);
+    } else if (choice == _AttachmentChoice.camera) {
+      await _pickImage(ImageSource.camera);
+    } else {
+      await _pickPdf();
+    }
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    if (_pickingAttachment) return;
+    setState(() => _pickingAttachment = true);
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pendingAttachment = ChatAttachment(
+          name: picked.name,
+          kind: ChatAttachmentKind.image,
+          bytes: bytes,
+        );
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open image: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
+  }
+
+  Future<void> _pickPdf() async {
+    if (_pickingAttachment) return;
+    setState(() => _pickingAttachment = true);
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final extracted = _extractPdfText(bytes);
+      if (!mounted) return;
+      setState(() {
+        _pendingAttachment = ChatAttachment(
+          name: file.name,
+          kind: ChatAttachmentKind.pdf,
+          bytes: bytes,
+          extractedText: extracted,
+        );
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
+  }
+
+  String? _extractPdfText(Uint8List bytes) {
+    try {
+      final document = PdfDocument(inputBytes: bytes);
+      try {
+        final text = PdfTextExtractor(document).extractText().trim();
+        if (text.isEmpty) return null;
+        const maxChars = 12000;
+        if (text.length > maxChars) {
+          return '${text.substring(0, maxChars)}\n…(truncated)';
+        }
+        return text;
+      } finally {
+        document.dispose();
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _send([String? preset]) {
+    final chat = _chat;
+    if (chat == null || chat.isSending) return;
     final text = (preset ?? _controller.text).trim();
-    if (text.isEmpty) return;
+    final attachment = _pendingAttachment;
+    if (text.isEmpty && attachment == null) return;
     _controller.clear();
-    _chat?.send(text);
+    if (attachment != null) {
+      setState(() => _pendingAttachment = null);
+    }
+    unawaited(chat.send(text, attachment: attachment));
     _focusNode.requestFocus();
   }
 
@@ -75,11 +212,11 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'medAI Assistant',
                           style: TextStyle(
                             fontSize: 18,
@@ -88,10 +225,12 @@ class _ChatScreenState extends State<ChatScreen> {
                             color: AppColors.ink,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Offline guide · answers from a built-in knowledge base',
-                          style: TextStyle(
+                          chat.isOnline
+                              ? 'Online · NVIDIA AI assistant'
+                              : 'Offline guide · answers from a built-in knowledge base',
+                          style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.muted,
                           ),
@@ -108,6 +247,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
             ),
+            if (chat.lastError != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: ErrorBanner(chat.lastError!),
+              ),
             if (chat.context != null)
               _ContextBar(
                 contextText: chat.context!,
@@ -115,23 +259,33 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             Expanded(
               child: messages.isEmpty
-                  ? _buildEmptyState()
+                  ? _buildEmptyState(chat)
                   : ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) =>
-                          _MessageBubble(message: messages[index]),
+                      itemCount: messages.length + (chat.isSending ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= messages.length) {
+                          return const _ThinkingBubble();
+                        }
+                        return _MessageBubble(message: messages[index]);
+                      },
                     ),
             ),
-            _buildInputBar(),
+            if (_pendingAttachment != null)
+              _buildAttachmentPreview(_pendingAttachment!),
+            _buildInputBar(chat),
           ],
         );
       },
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(ChatController chat) {
+    final welcome = chat.isOnline
+        ? "Hello! I'm medAI Assistant, powered by NVIDIA. Ask me about your "
+            'scan, MRI, or how the detection model works.'
+        : LocalAssistant.welcome;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -162,10 +316,10 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          LocalAssistant.welcome,
+        Text(
+          welcome,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 13.5,
             height: 1.45,
             color: AppColors.muted,
@@ -192,7 +346,76 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildInputBar() {
+  Widget _buildAttachmentPreview(ChatAttachment attachment) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (attachment.isImage)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  attachment.bytes,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              const Icon(
+                Icons.picture_as_pdf_outlined,
+                size: 32,
+                color: AppColors.finding,
+              ),
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 200),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    attachment.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  Text(
+                    attachment.isImage ? 'Image' : 'PDF document',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Remove attachment',
+              onPressed: () => setState(() => _pendingAttachment = null),
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputBar(ChatController chat) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       decoration: const BoxDecoration(
@@ -204,6 +427,19 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            IconButton(
+              tooltip: 'Attach image or PDF',
+              onPressed: chat.isSending || _pickingAttachment
+                  ? null
+                  : _pickAttachment,
+              icon: _pickingAttachment
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.attach_file_rounded),
+            ),
             Expanded(
               child: TextField(
                 controller: _controller,
@@ -213,7 +449,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 decoration: const InputDecoration(
-                  hintText: 'Ask about your scan, MRI or the model…',
+                  hintText: 'Ask or attach an image / PDF…',
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
@@ -221,7 +457,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             const SizedBox(width: 8),
             FilledButton(
-              onPressed: () => _send(),
+              onPressed: chat.isSending ? null : () => _send(),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -264,13 +500,108 @@ class _MessageBubble extends StatelessWidget {
           ),
           border: isUser ? null : Border.all(color: AppColors.border),
         ),
-        child: Text(
-          message.text,
-          style: TextStyle(
-            color: isUser ? Colors.white : AppColors.ink,
-            fontSize: 14,
-            height: 1.45,
+        child: Column(
+          crossAxisAlignment:
+              isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            if (message.attachment != null) ...[
+              _buildAttachment(message.attachment!, isUser: isUser),
+              const SizedBox(height: 6),
+            ],
+            if (message.text.trim().isNotEmpty)
+              Text(
+                message.text,
+                style: TextStyle(
+                  color: isUser ? Colors.white : AppColors.ink,
+                  fontSize: 14,
+                  height: 1.45,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachment(ChatAttachment attachment, {required bool isUser}) {
+    if (attachment.isImage) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.memory(
+          attachment.bytes,
+          width: 200,
+          height: 150,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: isUser
+            ? Colors.white.withValues(alpha: 0.18)
+            : AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.picture_as_pdf_outlined,
+            size: 18,
+            color: isUser ? Colors.white : AppColors.finding,
           ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              attachment.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isUser ? Colors.white : AppColors.ink,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThinkingBubble extends StatelessWidget {
+  const _ThinkingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 8),
+            Text(
+              'Thinking…',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 14,
+              ),
+            ),
+          ],
         ),
       ),
     );
